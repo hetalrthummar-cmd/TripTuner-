@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TripTuner</title>
+<meta name="claude:search" content="TripTuner is a travel planner web app. Pick a destination, budget, days and travelers, then generate a day-by-day itinerary with a budget pie chart, hotel search links, and a chat assistant that edits the plan. Blue ocean theme with dark and light modes.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f2f8ff;--card:#fff;--tx:#0a1f3d;--mu:#5b6f8c;--ac:#0a84ff;--ac2:#35c3ff;--bd:#d6e6fa}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#061326;--card:#0c2142;--tx:#e8f2ff;--mu:#8fa8cc;--bd:#1b3a66}}
+:root[data-theme=dark]{--bg:#061326;--card:#0c2142;--tx:#e8f2ff;--mu:#8fa8cc;--bd:#1b3a66}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,#0a3a8c,#0a84ff 60%,#35c3ff);color:#fff;padding:18px 16px;display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:22px}header small{opacity:.9}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{white-space:nowrap}
+main{max-width:900px;margin:auto;padding:8px 14px 60px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{font-size:12px;color:var(--mu);display:block}
+input,select{width:100%;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
+button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit}
+button.on,button.big{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;border:0}
+button.big{width:100%;padding:14px;font-size:17px;font-weight:700;margin-top:12px}
+.pop{height:150px;position:relative;overflow:hidden;border-radius:14px;color:#fff;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;font-weight:700;text-shadow:0 1px 3px #0008}.pop>div{position:relative}
+.pop span{font-size:30px}.t{color:var(--mu);font-size:13px}
+.row{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--bd)}.row b{min-width:76px;color:var(--ac)}
+#chat{max-height:260px;overflow:auto}.m{padding:6px 10px;border-radius:12px;margin:4px 0;max-width:85%}.u{background:var(--ac);color:#fff;margin-left:auto}.a{background:var(--bg)}
+a{color:var(--ac)}.hide{display:none}
+@media print{nav,header,button{display:none}}
+</style></head><body>
+<header><div><h1>🌐 TripTuner</h1><small>Your Budget, Your Destination, Your Perfect Trip.</small></div><button onclick="toggleTheme()">🌓</button></header>
+<nav id="nav"></nav>
+<main>
+<section id="home"><div class="card"><b>Popular destinations</b><p class="t">Tap one to start planning.</p><div class="grid" id="pops"></div></div>
+<div class="card"><b>Plan anywhere in the world</b><div style="display:flex;gap:6px;margin-top:6px"><input id="any" placeholder="Type any city or place" onkeydown="if(event.key=='Enter')pick($('any').value.trim()||'Paris')"><button class="on" onclick="pick($('any').value.trim()||'Paris')">Go</button></div></div><div class="card t">Prices here are <b>estimates</b> from built-in averages, not live fares or hotel rates. Live flights, weather, maps and AI need a backend, which this page does not have.</div></section>
+
+<section id="plan" class="hide"><div class="card"><div class="grid">
+<div><label>From country</label><input id="fc" list="cl" value="India"></div>
+<div><label>From state / city</label><input id="fs" value="Gujarat, Surat"></div>
+<div><label>Destination country</label><input id="dc" list="cl"></div>
+<div><label>Destination city (any in the world)</label><input id="dest" list="dl" placeholder="Type any city"></div><datalist id="dl"></datalist>
+<div><label>State / region (optional)</label><input id="ds"></div>
+<div><label>Total budget</label><input id="bud" type="number" value="150000"></div>
+<div><label>Currency</label><select id="cur"></select></div>
+<div><label>Days</label><input id="days" type="number" min="1" max="21" value="4"></div>
+<div><label>Travelers</label><input id="pax" type="number" min="1" max="20" value="2"></div>
+<div><label>Departure</label><input id="d1" type="date"></div>
+<div><label>Return</label><input id="d2" type="date"></div>
+<div><label>Travel type</label><select id="type"><option>Solo<option>Family<option selected>Friends<option>Group</select></div>
+<div><label>Transport</label><select id="tr"><option>Flight<option>Train<option>Bus<option>Car</select></div>
+<div><label>Hotel</label><select id="hot"><option value="0.6">Budget<option value="1" selected>Mid-range<option value="1.9">Luxury</select></div>
+<div><label>Food</label><select id="food"><option>Any<option>Vegetarian<option>Vegan<option>Halal</select></div>
+<div><label>Interest</label><select id="int"><option>Sightseeing<option>Adventure<option>Culture<option>Shopping<option>Photography</select></div>
+</div><datalist id="cl"></datalist><button class="big" onclick="gen()">✨ Generate My Trip</button></div></section>
+
+<section id="trip" class="hide"><div id="out"><div class="card t">Generate a trip first.</div></div></section>
+
+<section id="bot" class="hide"><div class="card"><b>TripTuner AI</b> <span class="t">(rule-based helper, not a live AI model)</span><div id="chat"></div>
+<div style="display:flex;gap:6px;margin-top:8px"><input id="q" placeholder="e.g. make my trip cheaper, change to 5 days" onkeydown="if(event.key=='Enter')ask()"><button class="on" onclick="ask()">Send</button></div>
+<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap" id="chips"></div></div></section>
+
+<section id="saved" class="hide"><div id="sv"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const R={USD:1,EUR:.92,INR:84,GBP:.79,JPY:150,AED:3.67},SY={USD:'$',EUR:'€',INR:'₹',GBP:'£',JPY:'¥',AED:'AED '};
+// hotel = USD/night mid-range, food = USD/person/day, act = USD/person/day (all rough averages)
+const D={Paris:{c:'France',e:'🗼',g:'#0a3a8c,#35c3ff',h:140,f:45,a:30,l:'French',cu:'EUR',b:'Apr–Jun, Sep–Oct',s:['Eiffel Tower','Louvre Museum','Montmartre & Sacré-Cœur','Seine river walk','Notre-Dame area','Palace of Versailles'],hid:'Canal Saint-Martin',ph:'Trocadéro at sunrise'},
+Tokyo:{c:'Japan',e:'🗾',g:'#0a84ff,#7be0ff',h:120,f:35,a:25,l:'Japanese',cu:'JPY',b:'Mar–May, Oct–Nov',s:['Senso-ji Temple','Shibuya Crossing','Meiji Shrine','Tsukiji Outer Market','Shinjuku Gyoen','Akihabara'],hid:'Yanaka old town',ph:'Shibuya Sky view'},
+Bali:{c:'Indonesia',e:'🌴',g:'#0b6bcb,#3ee0c0',h:60,f:20,a:20,l:'Indonesian',cu:'USD',b:'Apr–Oct',s:['Uluwatu Temple','Tegallalang Rice Terraces','Ubud Monkey Forest','Tanah Lot','Nusa Penida day trip','Seminyak beach'],hid:'Sidemen valley',ph:'Lempuyang Gate'},
+Dubai:{c:'UAE',e:'🏙️',g:'#08306b,#4aa8ff',h:110,f:40,a:45,l:'Arabic, English',cu:'AED',b:'Nov–Mar',s:['Burj Khalifa','Dubai Mall & Fountain','Old Dubai souks','Palm Jumeirah','Desert safari','Dubai Marina'],hid:'Al Seef district',ph:'Dubai Frame'},
+Goa:{c:'India',e:'🏖️',g:'#0a6bd6,#ffd36b',h:45,f:15,a:12,l:'Konkani, English',cu:'INR',b:'Nov–Feb',s:['Baga Beach','Fort Aguada','Basilica of Bom Jesus','Dudhsagar Falls','Anjuna flea market','Palolem Beach'],hid:'Divar Island',ph:'Chapora Fort sunset'},
+Bangkok:{c:'Thailand',e:'🛕',g:'#0a3a8c,#a07bff',h:55,f:20,a:18,l:'Thai',cu:'USD',b:'Nov–Feb',s:['Grand Palace','Wat Arun','Chatuchak Market','Chao Phraya boat ride','Jim Thompson House','Chinatown street food'],hid:'Bang Krachao green lung',ph:'Wat Arun at dusk'},
+Rome:{c:'Italy',e:'🏛️',g:'#0b4fa8,#6fd0ff',h:120,f:40,a:28,l:'Italian',cu:'EUR',b:'Apr–Jun, Sep–Oct',s:['Colosseum','Vatican Museums','Trevi Fountain','Roman Forum','Pantheon','Trastevere'],hid:'Aventine Keyhole',ph:'Gianicolo Hill'},
+London:{c:'UK',e:'🎡',g:'#0a3a8c,#6fb4ff',h:160,f:50,a:35,l:'English',cu:'GBP',b:'May–Sep',s:['Big Ben & Parliament','Tower of London','British Museum','London Eye','Buckingham Palace','Camden Market'],hid:'Leadenhall Market',ph:'Primrose Hill skyline'},Sydney:{c:'Australia',e:'🎭',g:'#0a6bd6,#5fe0ff',h:150,f:45,a:30,l:'English',cu:'USD',b:'Sep–Nov, Mar–May',s:['Sydney Opera House','Sydney Harbour Bridge','Bondi Beach','Taronga Zoo','The Rocks','Royal Botanic Garden'],hid:'Cockatoo Island',ph:'Mrs Macquaries Chair'},Istanbul:{c:'Turkey',e:'🕌',g:'#082b6b,#ff9d6b',h:70,f:22,a:18,l:'Turkish',cu:'USD',b:'Apr–May, Sep–Nov',s:['Hagia Sophia','Blue Mosque','Grand Bazaar','Topkapi Palace','Galata Tower','Bosphorus cruise'],hid:'Balat neighbourhood',ph:'Galata Bridge at sunset'},Cairo:{c:'Egypt',e:'🔺',g:'#0b4fa8,#ffd36b',h:45,f:15,a:15,l:'Arabic',cu:'USD',b:'Oct–Apr',s:['Pyramids of Giza','Egyptian Museum','Khan el-Khalili','Citadel of Saladin','Al-Azhar Park','Nile felucca ride'],hid:'Coptic Cairo',ph:'Giza plateau at sunrise'},Rio:{c:'Brazil',e:'⛰️',g:'#0a84ff,#3ee0c0',h:75,f:25,a:20,l:'Portuguese',cu:'USD',b:'Dec–Mar, Jun–Aug',s:['Christ the Redeemer','Sugarloaf Mountain','Copacabana Beach','Selaron Steps','Tijuca Forest','Ipanema Beach'],hid:'Santa Teresa',ph:'Arpoador rock sunset'},Agra:{c:'India',e:'🕌',g:'#0a3a8c,#ffb3a0',h:40,f:12,a:12,l:'Hindi, English',cu:'INR',b:'Oct–Mar',s:['Taj Mahal','Agra Fort','Mehtab Bagh','Fatehpur Sikri','Itimad-ud-Daulah','Kinari Bazaar'],hid:'Mehtab Bagh garden',ph:'Taj Mahal at sunrise'},Singapore:{c:'Singapore',e:'🦁',g:'#08306b,#35c3ff',h:150,f:35,a:30,l:'English, Malay, Mandarin, Tamil',cu:'USD',b:'Feb–Apr',s:['Gardens by the Bay','Marina Bay Sands','Sentosa Island','Chinatown','Merlion Park','Hawker centre food crawl'],hid:'Haji Lane',ph:'Marina Bay at night'},'New York':{c:'USA',e:'🗽',g:'#061f4d,#2f9bff',h:210,f:55,a:40,l:'English',cu:'USD',b:'Apr–Jun, Sep–Nov',s:['Statue of Liberty','Central Park','Times Square','Metropolitan Museum','Brooklyn Bridge','High Line'],hid:'Roosevelt Island tram',ph:'Top of the Rock'}};
+const CS='India,USA,France,Japan,Indonesia,UAE,Thailand,Italy,UK,Germany,Spain,Australia,Canada,Singapore,Sri Lanka,Nepal,Turkey,Egypt,Brazil,South Africa'.split(',');
+let T=null,S={n:'Dashboard'},sel=null;
+const tabs=[['home','Home'],['plan','Create trip'],['trip','Itinerary'],['bot','AI chat'],['saved','Saved']];
+$('nav').innerHTML=tabs.map(t=>`<button id="b_${t[0]}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
+function go(k){tabs.forEach(t=>{$(t[0]).classList.toggle('hide',t[0]!=k);$('b_'+t[0]).classList.toggle('on',t[0]==k)});if(k=='saved')lsList()}
+function toggleTheme(){const r=document.documentElement;r.dataset.theme=(r.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))=='dark'?'light':'dark'}
+$('cl').innerHTML=CS.map(c=>`<option>${c}`).join('');
+$('cur').innerHTML=Object.keys(R).map(c=>`<option ${c=='INR'?'selected':''}>${c}`).join('');
+$('dl').innerHTML=Object.keys(D).map(c=>`<option>${c}`).join('');
+$('dest').onchange=()=>{const d=gd();if(d.k)$('dc').value=d.c};
+const L={Generic:'<rect x="40" y="90" width="16" height="40"/><rect x="60" y="65" width="18" height="65"/><rect x="82" y="80" width="14" height="50"/><rect x="100" y="55" width="20" height="75"/><rect x="124" y="85" width="16" height="45"/><rect x="144" y="72" width="16" height="58"/>',London:'<rect x="92" y="42" width="16" height="88"/><path d="M92 42L100 22 108 42Z"/><rect x="110" y="95" width="50" height="35"/><rect x="40" y="100" width="50" height="30"/>',Sydney:'<path d="M45 130Q65 70 98 130ZM82 130Q108 62 142 130ZM122 130Q142 90 164 130Z"/>',Istanbul:'<path d="M65 130Q100 55 135 130Z"/><rect x="50" y="60" width="6" height="70"/><rect x="144" y="60" width="6" height="70"/><path d="M47 60L53 46 59 60ZM141 60L147 46 153 60Z"/>',Cairo:'<path d="M25 130L78 66 130 130ZM95 130L145 82 195 130Z"/>',Rio:'<path d="M30 130Q100 70 170 130Z"/><rect x="96" y="46" width="8" height="40"/><rect x="74" y="56" width="52" height="8"/>',Agra:'<path d="M78 130V100Q100 56 122 100V130Z"/><rect x="58" y="84" width="7" height="46"/><rect x="135" y="84" width="7" height="46"/><rect x="40" y="120" width="120" height="10"/>',Singapore:'<rect x="70" y="58" width="16" height="72"/><rect x="92" y="58" width="16" height="72"/><rect x="114" y="58" width="16" height="72"/><rect x="58" y="50" width="84" height="8" rx="4"/>',Paris:'<path d="M100 32L105 78 120 130H80L95 78Z"/><rect x="88" y="86" width="24" height="5"/>',Tokyo:'<path d="M35 130L100 58 165 130Z"/><path d="M86 76L100 58 114 76 106 72 100 79 94 72Z" fill="#fff"/>',Bali:'<path d="M62 130V84H88V130M112 130V84H138V130M58 84L75 62 92 84M108 84L125 62 142 84Z"/>',Dubai:'<path d="M100 22L104 130H96Z"/><rect x="60" y="85" width="14" height="45"/><rect x="76" y="70" width="12" height="60"/><rect x="114" y="75" width="12" height="55"/><rect x="128" y="95" width="16" height="35"/>',Goa:'<path d="M70 130Q76 90 98 62" stroke="#061f4d" stroke-width="5" fill="none"/><ellipse cx="98" cy="60" rx="26" ry="7"/><ellipse cx="90" cy="68" rx="20" ry="5"/>',Bangkok:'<path d="M100 38L112 130H88Z"/><path d="M64 80L72 130H56ZM136 80L144 130H128Z"/><rect x="40" y="118" width="120" height="12"/>',Rome:'<rect x="45" y="80" width="110" height="50"/><g fill="#7fb8ff">'+[0,1,2,3,4,5,6].map(i=>`<rect x="${53+i*14}" y="92" width="8" height="18" rx="4"/>`).join('')+'</g>','New York':'<rect x="40" y="90" width="18" height="40"/><rect x="60" y="60" width="16" height="70"/><rect x="78" y="75" width="14" height="55"/><rect x="108" y="45" width="18" height="85"/><rect x="128" y="80" width="16" height="50"/><rect x="146" y="95" width="14" height="35"/>'};
+const art=k=>`<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="155" cy="42" r="16" fill="#fff" opacity=".85"/><g fill="#061f4d" opacity=".9">${L[k]||L.Generic}</g><rect y="122" width="200" height="28" fill="#061f4d" opacity=".9"/></svg>`;
+$('pops').innerHTML=Object.keys(D).map(k=>`<div class="pop" style="background:linear-gradient(135deg,${D[k].g})" onclick="pick('${k}')">${art(k)}<div>${k}<br><small>${D[k].c}</small></div></div>`).join('');
+function gd(){const k=$('dest').value.trim(),f=Object.keys(D).find(x=>x.toLowerCase()==k.toLowerCase());return f?Object.assign({k:f},D[f]):{c:$('dc').value||k,e:'📍',g:'#0a3a8c,#35c3ff',h:90,f:30,a:25,l:'Check locally',cu:'USD',b:'Check a local guide',s:['Famous landmarks','Best viewpoints','Top museums','Old town walk','Local markets','Parks and gardens'],hid:'a local neighbourhood walk',ph:'a popular viewpoint'}}
+function pick(k){$('dest').value=k;const d=gd();if(d.k)$('dc').value=d.c;go('plan')}
+$('dc').value='France';$('dest').value='Paris';const dd=new Date();$('d1').value=new Date(dd.getTime()+30*864e5).toISOString().slice(0,10);
+const money=u=>{const c=$('cur').value;return SY[c]+Math.round(u*R[c]).toLocaleString()};
+function calc(){const d=gd(),n=+$('days').value,p=+$('pax').value,hm=+$('hot').value,fo=$('food').value,tr=$('tr').value;
+const rooms=Math.ceil(p/2),dom=$('fc').value==d.c,base=dom?80:480,mult={Flight:1,Train:.4,Bus:.25,Car:.3}[tr];
+const A={Accommodation:d.h*hm*Math.max(n-1,1)*rooms,Transport:base*mult*p*2,Food:d.f*(fo=='Any'?1:1.05)*p*n,Tickets:d.a*.6*p*n,Activities:d.a*.4*p*n+($('int').value=='Adventure'?25*p:0),Shopping:30*p*n};
+const sub=Object.values(A).reduce((a,b)=>a+b,0);A.Reserve=sub*.1;return A}
+function gen(){const d=gd(),dn=d.k||$('dest').value.trim()||'Paris',n=+$('days').value;if(d.k)$('dc').value=d.c;
+const sp=d.s,day=i=>{const a=sp[(i*2)%6],b=sp[(i*2+1)%6];return[['8:00 AM','Breakfast near hotel ('+$('food').value+' options)'],['9:30 AM',a+' (allow ~2.5 h)'],['12:30 PM','Lunch nearby, ~30 min transit'],['2:30 PM',b],['5:30 PM',i==n-1?'Shopping & souvenirs':(i==1?'Hidden gem: '+d.hid:'Free time / photography: '+d.ph)],['8:00 PM','Dinner'],['9:30 PM','Back to hotel']]};
+T={dn,d,n,days:Array.from({length:n},(_,i)=>day(i)),cost:calc(),v:$('type').value};show();go('trip')}
+function pie(A){const e=Object.entries(A),t=e.reduce((a,b)=>a+b[1],0),cl=['#0a84ff','#35c3ff','#0a3a8c','#7be0ff','#4a6fff','#3ee0c0','#ffb86b'];let ang=-Math.PI/2,s='';
+e.forEach((x,i)=>{const f=x[1]/t,a2=ang+f*2*Math.PI,l=f>.5?1:0,P=a=>[100+90*Math.cos(a),100+90*Math.sin(a)];const[a,b]=P(ang),[c,d]=P(a2);s+=`<path d="M100 100L${a} ${b}A90 90 0 ${l} 1 ${c} ${d}Z" fill="${cl[i]}"><title>${x[0]}: ${Math.round(f*100)}%</title></path>`;ang=a2});
+return`<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><svg viewBox="0 0 200 200" width="190">${s}</svg><div>${e.map((x,i)=>`<div><span style="color:${cl[i]}">■</span> ${x[0]}: <b>${money(x[1])}</b></div>`).join('')}</div></div>`}
+const H0={Paris:['Generator Paris','Novotel Paris Centre Tour Eiffel','Le Meurice'],Tokyo:['Book and Bed Tokyo','Hotel Sunroute Plaza Shinjuku','Park Hyatt Tokyo'],Bali:['Kuta Paradiso Hotel','Alaya Resort Ubud','Four Seasons Resort Bali at Sayan'],Dubai:['Citymax Hotel Bur Dubai','Rove Downtown','Burj Al Arab'],Goa:['Zostel Goa','Novotel Goa Resort & Spa','Taj Fort Aguada Resort & Spa'],Bangkok:['Lub d Bangkok Siam','Novotel Bangkok Siam Square','Mandarin Oriental Bangkok'],Rome:['The Yellow Hostel Rome','Hotel Artemide','Hotel de Russie'],'New York':['HI New York City Hostel','citizenM New York Times Square','The Plaza'],London:['Generator London','Park Plaza Westminster Bridge London','The Savoy'],Sydney:['Sydney Harbour YHA','Novotel Sydney Central','Park Hyatt Sydney']};const H=new Proxy(H0,{get:(o,k)=>o[k]||['Budget hotels in '+k,'Mid-range hotels in '+k,'Luxury hotels in '+k]});
+const TL=['Budget','Mid-range','Luxury'],q=encodeURIComponent,lk=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+function show(){if(!T)return;const d=T.d,A=T.cost,tot=Object.values(A).reduce((a,b)=>a+b,0),bud=+$('bud').value/R[$('cur').value],rem=bud-tot;
+const bk=`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(T.dn+', '+d.c)}`,mp=`https://www.google.com/maps/search/${encodeURIComponent('hotels in '+T.dn)}`;
+let h=`<div class="pop" style="height:170px;margin:10px 0;background:linear-gradient(135deg,${d.g})">${art(T.dn)}<div style="font-size:20px">${T.dn}, ${d.c}</div></div><div class="card"><h2 style="margin:0">${d.e} ${T.dn}, ${d.c}</h2><p class="t">${T.n} days · ${$('pax').value} traveler(s) · ${T.v} · ${$('tr').value}</p>
+<div class="row"><b>Language</b>${d.l}</div><div class="row"><b>Currency</b>${d.cu}</div><div class="row"><b>Best time</b>${d.b}</div><div class="row"><b>Visa</b>Check your passport's rules with the official embassy site.</div><div class="row"><b>Emergency</b>Look up the local emergency number before you travel.</div></div>`;
+h+=`<div class="card"><b>Budget (estimates)</b>${pie(A)}<p><b>Total ${money(tot)}</b> of ${money(bud)} → ${rem>=0?`<span style="color:#1aa55a">${money(rem)} remaining</span>`:`<span style="color:#e0453a">${money(-rem)} over budget</span>`}</p>
+${rem<0?`<p>Cheaper options: pick <b>Budget</b> hotels, switch to <b>Train/Bus</b>, or shorten by a day. <button onclick="cheaper()">Apply for me</button></p>`:''}</div>`;
+const hv=+$('hot').value,hi=hv<.7?0:hv>1.5?2:1,ord=[hi,...[0,1,2].filter(x=>x!=hi)];
+h+=`<div class="card"><b>Places to see</b><p class="t">Tap 📷 to see real photos. ${T.d.k?'':'This city is not in my built-in guide, so these are categories to search, not named places.'}</p>${d.s.slice(0,Math.min(6,T.n*2)).map(s=>`<div class="row"><b style="min-width:auto">📍</b><span style="flex:1">${s}</span>${lk('https://www.google.com/search?tbm=isch&q='+q(s+' '+T.dn),'📷 Photos')} ${lk('https://www.google.com/maps/search/'+q(s+' '+T.dn),'🗺 Map')}</div>`).join('')}</div>`;
+h+=`<div class="card"><b>Where to stay</b><p class="t">Well-known hotels in ${T.dn}, your pick first. Prices and ratings aren't shown here because live data isn't connected, so check current availability on the booking site (typical mid-range is roughly ${money(d.h)}/night, a rough average).</p>${ord.map((x,j)=>`<div class="row"><b style="min-width:80px">${j?TL[x]:'⭐ '+TL[x]}</b><span style="flex:1">${H[T.dn][x]}</span>${lk('https://www.booking.com/searchresults.html?ss='+q(H[T.dn][x]+', '+T.dn),'Book ↗')} ${lk('https://www.google.com/maps/search/'+q(H[T.dn][x]+' '+T.dn),'🗺 Map')} ${lk('https://www.google.com/search?tbm=isch&q='+q(H[T.dn][x]+' '+T.dn),'📷')}</div>`).join('')}<p class="t">${lk(bk,'More hotels on Booking.com ↗')} · ${lk(mp,'Hotels on map ↗')}</p></div>`;
+T.days.forEach((x,i)=>{h+=`<div class="card"><b>Day ${i+1}</b>${x.map(r=>`<div class="row"><b>${r[0]}</b>${r[1]}</div>`).join('')}</div>`});
+h+=`<div class="card"><b>Packing checklist</b><div class="t">${['Passport & visa','Phone charger / adapter','Medicines','Comfortable shoes','Rain jacket','Copies of bookings'].map(x=>`<label style="display:inline-block;margin-right:12px;font-size:14px;color:var(--tx)"><input type="checkbox" style="width:auto"> ${x}</label>`).join('')}</div></div>
+<div class="card"><button class="on" onclick="save()">💾 Save trip</button> <button onclick="navigator.clipboard&&navigator.clipboard.writeText(txt())">📋 Copy itinerary</button> <span class="t">PDF: use Export → PDF on this page.</span></div>`;$('out').innerHTML=h}
+function txt(){return T.dn+'\n'+T.days.map((d,i)=>'Day '+(i+1)+'\n'+d.map(r=>r.join(' – ')).join('\n')).join('\n')}
+function save(){try{const L=JSON.parse(localStorage.getItem('tt')||'[]');L.push({dn:T.dn,n:T.n,t:txt()});localStorage.setItem('tt',JSON.stringify(L));alert}catch(e){}lsList();go('saved')}
+function lsList(){let L=[];try{L=JSON.parse(localStorage.getItem('tt')||'[]')}catch(e){}$('sv').innerHTML=L.length?L.map((x,i)=>`<div class="card"><b>${x.dn}</b> · ${x.n} days<pre class="t" style="white-space:pre-wrap">${x.t}</pre><button onclick="del(${i})">Delete</button></div>`).join(''):'<div class="card t">No saved trips yet. Saved on this device only.</div>'}
+function del(i){try{const L=JSON.parse(localStorage.getItem('tt')||'[]');L.splice(i,1);localStorage.setItem('tt',JSON.stringify(L))}catch(e){}lsList()}
+function cheaper(){$('hot').value='0.6';if($('tr').value=='Flight'&&$('fc').value!=D[$('dest').value].c)$('tr').value='Train';gen()}
+function say(w,t){$('chat').innerHTML+=`<div class="m ${w}">${t}</div>`;$('chat').scrollTop=1e9}
+const chips=['Make my trip cheaper','Change to 5 days','Suggest vegetarian restaurants','Create a family-friendly trip'];
+$('chips').innerHTML=chips.map(c=>`<button onclick="$('q').value='${c}';ask()">${c}</button>`).join('');
+say('a','Hi! Generate a trip, then tell me how to change it.');
+function ask(){const q=$('q').value.trim();if(!q)return;$('q').value='';say('u',q);const l=q.toLowerCase();
+if(!T){say('a','Please generate a trip first from Create trip.');return}
+let m=l.match(/(\d+)\s*day/);
+if(/cheap|expensive|less|save/.test(l)){cheaper();say('a','Switched to budget hotels and cheaper transport where possible. Check the budget.')}
+else if(m){$('days').value=Math.min(21,+m[1]);gen();say('a','Trip updated to '+$('days').value+' days.')}
+else if(/vegetarian|vegan|halal/.test(l)){$('food').value=/vegan/.test(l)?'Vegan':/halal/.test(l)?'Halal':'Vegetarian';gen();say('a','Food preference updated. I don\'t have a verified restaurant list, so search "'+$('food').value+' restaurants '+T.dn+'" on a maps app.')}
+else if(/family|kid/.test(l)){$('type').value='Family';$('hot').value='1';gen();say('a','Set to Family with mid-range hotels. Pick calmer spots and shorter days.')}
+else if(/add|more|nearby|attraction/.test(l)){$('int').value='Sightseeing';say('a','Other known spots in '+T.dn+': '+T.d.s.join(', ')+'.')}
+else say('a','I can make it cheaper, change the days, adjust food, or make it family-friendly.')}
+go('home')
+</script></body></html>
